@@ -1,0 +1,49 @@
+{
+  "agent_name": "Policy Tester Agent",
+  "agent_id": "695f9765566bcffb7aeba1de",
+  "agent_purpose": "analyzer",
+  "description": "Analyzes test scenarios against policy documents and returns compliance status with relevant policy references, detailed analysis, and recommendations",
+  "response_schema": {
+    "status": "string (success|error)",
+    "result": {
+      "analysis": "string",
+      "findings": [
+        {
+          "title": "string",
+          "description": "string",
+          "severity": "string (low|medium|high)"
+        }
+      ],
+      "score": "number (optional, 0-100)",
+      "recommendations": [
+        "string"
+      ]
+    },
+    "metadata": {
+      "agent_name": "string",
+      "timestamp": "string (ISO)"
+    }
+  },
+  "example_response": {
+    "status": "success",
+    "result": {
+      "analysis": "Comprehensive analysis of the provided data",
+      "findings": [
+        {
+          "title": "Key Finding 1",
+          "description": "Important observation",
+          "severity": "high"
+        }
+      ],
+      "score": 85,
+      "recommendations": [
+        "Consider optimizing X",
+        "Review Y for improvements"
+      ]
+    },
+    "metadata": {
+      "agent_name": "Policy Tester Agent",
+      "timestamp": "2025-01-15T10:30:00Z"
+    }
+  }
+}
