@@ -4,23 +4,15 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Textarea } from '@/components/ui/textarea'
 import { Badge } from '@/components/ui/badge'
 import { ScrollArea } from '@/components/ui/scroll-area'
-import { Separator } from '@/components/ui/separator'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
 import { Progress } from '@/components/ui/progress'
 import { Alert, AlertDescription } from '@/components/ui/alert'
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import {
-  FileText,
-  Upload,
-  Trash2,
   Send,
   Loader2,
   CheckCircle,
-  XCircle,
   AlertTriangle,
-  ChevronDown,
-  ChevronRight,
   Clock,
   FileCheck,
   Download,
@@ -32,7 +24,6 @@ import { cn } from '@/lib/utils'
 
 // Agent Configuration
 const AGENT_ID = "695f9765566bcffb7aeba1de"
-const RAG_ID = "695f974f06f3c179e67564a5"
 
 // TypeScript interfaces based on response schema
 interface Finding {
@@ -66,13 +57,6 @@ interface TestHistory {
   response: PolicyTestResponse
 }
 
-interface PolicyDocument {
-  id: string
-  name: string
-  uploadDate: string
-  size: string
-}
-
 // Sample test scenarios
 const sampleScenarios = [
   "Employee wants to work remotely from another country for 3 months",
@@ -82,13 +66,6 @@ const sampleScenarios = [
   "Employee requesting 30 days of unpaid leave"
 ]
 
-// Sample policy documents
-const initialPolicies: PolicyDocument[] = [
-  { id: '1', name: 'Remote Work Policy.pdf', uploadDate: '2024-12-15', size: '2.4 MB' },
-  { id: '2', name: 'Data Privacy Policy.pdf', uploadDate: '2024-12-10', size: '1.8 MB' },
-  { id: '3', name: 'Time and Attendance Policy.pdf', uploadDate: '2024-12-05', size: '1.2 MB' }
-]
-
 export default function Home() {
   // State management
   const [scenario, setScenario] = useState('')
@@ -96,10 +73,6 @@ export default function Home() {
   const [error, setError] = useState<string | null>(null)
   const [currentResponse, setCurrentResponse] = useState<PolicyTestResponse | null>(null)
   const [testHistory, setTestHistory] = useState<TestHistory[]>([])
-  const [policies, setPolicies] = useState<PolicyDocument[]>(initialPolicies)
-  const [uploadProgress, setUploadProgress] = useState(0)
-  const [isUploading, setIsUploading] = useState(false)
-  const [rightPanelOpen, setRightPanelOpen] = useState(true)
   const [selectedHistoryId, setSelectedHistoryId] = useState<string | null>(null)
 
   const charLimit = 500
@@ -119,7 +92,7 @@ export default function Home() {
     try {
       const result = await callAIAgent(scenario, AGENT_ID)
 
-      if (result.success) {
+      if (result.success && result.response) {
         const response = result.response as PolicyTestResponse
         setCurrentResponse(response)
 
@@ -128,8 +101,8 @@ export default function Home() {
           id: `test-${Date.now()}`,
           scenario: scenario,
           timestamp: new Date().toISOString(),
-          status: response.status,
-          score: response.result.score,
+          status: response?.status || 'error',
+          score: response?.result?.score,
           response: response
         }
         setTestHistory(prev => [historyItem, ...prev])
@@ -142,73 +115,6 @@ export default function Home() {
     } finally {
       setLoading(false)
     }
-  }
-
-  // Handle file upload
-  const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const files = event.target.files
-    if (!files || files.length === 0) return
-
-    const file = files[0]
-
-    // Validate file size (10MB limit)
-    if (file.size > 10 * 1024 * 1024) {
-      setError('File size must be less than 10MB')
-      return
-    }
-
-    // Validate file type
-    const allowedTypes = ['application/pdf', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'text/plain']
-    if (!allowedTypes.includes(file.type) && !file.name.match(/\.(pdf|docx|txt)$/i)) {
-      setError('Only PDF, DOCX, and TXT files are allowed')
-      return
-    }
-
-    setIsUploading(true)
-    setUploadProgress(0)
-
-    // Simulate upload progress
-    const progressInterval = setInterval(() => {
-      setUploadProgress(prev => {
-        if (prev >= 90) {
-          clearInterval(progressInterval)
-          return 90
-        }
-        return prev + 10
-      })
-    }, 200)
-
-    try {
-      // In a real implementation, upload to the knowledge base using the RAG_ID
-      // For now, simulate the upload
-      await new Promise(resolve => setTimeout(resolve, 2000))
-
-      const newPolicy: PolicyDocument = {
-        id: `policy-${Date.now()}`,
-        name: file.name,
-        uploadDate: new Date().toISOString().split('T')[0],
-        size: `${(file.size / 1024 / 1024).toFixed(1)} MB`
-      }
-
-      setPolicies(prev => [newPolicy, ...prev])
-      setUploadProgress(100)
-
-      setTimeout(() => {
-        setIsUploading(false)
-        setUploadProgress(0)
-      }, 500)
-    } catch (err) {
-      setError('Failed to upload file')
-      setIsUploading(false)
-      setUploadProgress(0)
-    } finally {
-      clearInterval(progressInterval)
-    }
-  }
-
-  // Handle policy deletion
-  const handleDeletePolicy = (id: string) => {
-    setPolicies(prev => prev.filter(p => p.id !== id))
   }
 
   // Handle history item click
@@ -259,10 +165,10 @@ export default function Home() {
 
   // Get status badge variant
   const getStatusBadge = (score?: number) => {
-    if (!score && score !== 0) return { text: 'N/A', className: 'bg-gray-500' }
-    if (score >= 80) return { text: 'Pass', className: 'bg-green-500' }
-    if (score >= 50) return { text: 'Partial', className: 'bg-amber-500' }
-    return { text: 'Fail', className: 'bg-red-500' }
+    if (!score && score !== 0) return { text: 'N/A', className: 'bg-gray-500 text-white' }
+    if (score >= 80) return { text: 'Pass', className: 'bg-green-500 text-white' }
+    if (score >= 50) return { text: 'Partial', className: 'bg-amber-500 text-white' }
+    return { text: 'Fail', className: 'bg-red-500 text-white' }
   }
 
   return (
@@ -291,7 +197,7 @@ export default function Home() {
                   </div>
                 ) : (
                   testHistory.map(item => {
-                    const statusBadge = getStatusBadge(item.score)
+                    const statusBadge = getStatusBadge(item?.score)
                     return (
                       <Card
                         key={item.id}
@@ -305,7 +211,7 @@ export default function Home() {
                           <div className="flex items-start justify-between gap-2">
                             <div className="flex-1 min-w-0">
                               <p className="text-sm font-medium text-slate-900 truncate">
-                                {item.scenario.substring(0, 50)}...
+                                {item.scenario?.substring(0, 50) || 'Test scenario'}...
                               </p>
                               <div className="flex items-center gap-2 mt-1">
                                 <Clock className="h-3 w-3 text-slate-400" />
@@ -352,24 +258,15 @@ export default function Home() {
       <div className="flex-1 flex flex-col overflow-hidden">
         {/* Header */}
         <div className="bg-white border-b border-slate-200 p-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="text-lg font-semibold text-slate-900">Scenario Testing</h2>
-              <p className="text-sm text-slate-600">Enter a scenario to test against your policy documents</p>
-            </div>
-            <Button
-              variant="outline"
-              onClick={() => setRightPanelOpen(!rightPanelOpen)}
-            >
-              {rightPanelOpen ? 'Hide' : 'Show'} Documents
-              <ChevronRight className={cn("h-4 w-4 ml-2 transition-transform", rightPanelOpen && "rotate-180")} />
-            </Button>
+          <div>
+            <h2 className="text-lg font-semibold text-slate-900">Scenario Testing</h2>
+            <p className="text-sm text-slate-600">Enter a scenario to test against your policy documents</p>
           </div>
         </div>
 
         {/* Main Content */}
         <ScrollArea className="flex-1">
-          <div className="p-6 max-w-4xl mx-auto w-full">
+          <div className="p-6 max-w-5xl mx-auto w-full">
             {/* Scenario Input */}
             <Card>
               <CardHeader>
@@ -447,7 +344,7 @@ export default function Home() {
                     </div>
                   </CardHeader>
                   <CardContent className="space-y-4">
-                    {currentResponse.result.score !== undefined && (
+                    {currentResponse?.result?.score !== undefined && (
                       <div>
                         <div className="flex items-center justify-between mb-2">
                           <span className="text-sm font-medium text-slate-700">Compliance Score</span>
@@ -464,7 +361,7 @@ export default function Home() {
                       </div>
                     )}
 
-                    {currentResponse.result.analysis && (
+                    {currentResponse?.result?.analysis && (
                       <div>
                         <h4 className="text-sm font-semibold text-slate-900 mb-2">Analysis</h4>
                         <p className="text-sm text-slate-700 leading-relaxed">
@@ -476,7 +373,7 @@ export default function Home() {
                 </Card>
 
                 {/* Findings */}
-                {currentResponse.result.findings && currentResponse.result.findings.length > 0 && (
+                {currentResponse?.result?.findings && currentResponse.result.findings.length > 0 && (
                   <Card>
                     <CardHeader>
                       <CardTitle>Findings</CardTitle>
@@ -514,7 +411,7 @@ export default function Home() {
                 )}
 
                 {/* Recommendations */}
-                {currentResponse.result.recommendations && currentResponse.result.recommendations.length > 0 && (
+                {currentResponse?.result?.recommendations && currentResponse.result.recommendations.length > 0 && (
                   <Card>
                     <CardHeader>
                       <CardTitle>Recommendations</CardTitle>
@@ -536,96 +433,6 @@ export default function Home() {
           </div>
         </ScrollArea>
       </div>
-
-      {/* Right Sidebar - Policy Documents */}
-      <Collapsible open={rightPanelOpen} onOpenChange={setRightPanelOpen}>
-        <CollapsibleContent className="w-80 bg-white border-l border-slate-200 flex flex-col">
-          <div className="p-4 border-b border-slate-200">
-            <h3 className="font-semibold text-slate-900">Policy Documents</h3>
-            <p className="text-xs text-slate-600 mt-1">Upload and manage your policies</p>
-          </div>
-
-          <ScrollArea className="flex-1">
-            <div className="p-4 space-y-4">
-              {/* Upload Area */}
-              <Card className="border-dashed border-2 border-slate-300 bg-slate-50">
-                <CardContent className="p-4">
-                  <label htmlFor="file-upload" className="cursor-pointer">
-                    <div className="flex flex-col items-center text-center">
-                      <Upload className="h-8 w-8 text-slate-400 mb-2" />
-                      <p className="text-sm font-medium text-slate-700">
-                        Upload Policy Document
-                      </p>
-                      <p className="text-xs text-slate-500 mt-1">
-                        PDF, DOCX, or TXT (max 10MB)
-                      </p>
-                    </div>
-                    <input
-                      id="file-upload"
-                      type="file"
-                      className="hidden"
-                      accept=".pdf,.docx,.txt"
-                      onChange={handleFileUpload}
-                      disabled={isUploading}
-                    />
-                  </label>
-
-                  {isUploading && (
-                    <div className="mt-3 space-y-2">
-                      <Progress value={uploadProgress} className="h-2" />
-                      <p className="text-xs text-slate-600 text-center">
-                        Uploading... {uploadProgress}%
-                      </p>
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
-
-              {/* Policy List */}
-              <div className="space-y-2">
-                <h4 className="text-xs font-semibold text-slate-600 uppercase tracking-wide">
-                  Uploaded Policies ({policies.length})
-                </h4>
-
-                {policies.length === 0 ? (
-                  <div className="text-center py-8 text-slate-500">
-                    <FileText className="h-12 w-12 mx-auto mb-2 text-slate-300" />
-                    <p className="text-sm">No policies uploaded</p>
-                  </div>
-                ) : (
-                  policies.map(policy => (
-                    <Card key={policy.id} className="hover:bg-slate-50 transition-colors">
-                      <CardContent className="p-3">
-                        <div className="flex items-start gap-3">
-                          <FileText className="h-5 w-5 text-blue-600 flex-shrink-0 mt-0.5" />
-                          <div className="flex-1 min-w-0">
-                            <p className="text-sm font-medium text-slate-900 truncate">
-                              {policy.name}
-                            </p>
-                            <div className="flex items-center gap-2 mt-1 text-xs text-slate-500">
-                              <span>{policy.uploadDate}</span>
-                              <Separator orientation="vertical" className="h-3" />
-                              <span>{policy.size}</span>
-                            </div>
-                          </div>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => handleDeletePolicy(policy.id)}
-                            className="h-8 w-8 p-0 flex-shrink-0"
-                          >
-                            <Trash2 className="h-4 w-4 text-slate-500 hover:text-red-600" />
-                          </Button>
-                        </div>
-                      </CardContent>
-                    </Card>
-                  ))
-                )}
-              </div>
-            </div>
-          </ScrollArea>
-        </CollapsibleContent>
-      </Collapsible>
     </div>
   )
 }
